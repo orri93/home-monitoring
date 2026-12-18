@@ -3,10 +3,14 @@
 services:
 
   db:
-    image: postgres:15.10
+    build:
+      context: .
+      dockerfile: Dockerfile.postgres
+    image: postgres-cron:15.10
     env_file: db.env
     restart: always
     shm_size: 128mb
+    command: ["postgres", "-c", "shared_preload_libraries=pg_cron", "-c", "cron.database_name=postgres"]
     ports:
       - "5432:5432"
     networks:
