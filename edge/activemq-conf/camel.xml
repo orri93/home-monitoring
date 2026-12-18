@@ -42,8 +42,8 @@
         <property name="serverName" value="db" />
         <property name="databaseName" value="activemq" />
         <property name="portNumber" value="5432" />
-        <property name="user" value="activemq" />
-        <property name="password" value="password" />
+        <property name="user" value="${POSTGRES_USER}" />
+        <property name="password" value="${POSTGRES_PASSWORD}" />
         <property name="dataSourceName" value="postgres" />
         <property name="initialConnections" value="1" />
         <property name="maxConnections" value="10" />
@@ -53,8 +53,8 @@
         <property name="connectionFactory">
           <bean class="org.apache.activemq.ActiveMQConnectionFactory">
             <property name="brokerURL" value="vm://localhost?create=false"/>
-            <property name="userName" value="${activemq.username}"/>
-            <property name="password" value="${activemq.password}"/>
+            <property name="userName" value="${BROKER_USER}"/>
+            <property name="password" value="${BROKER_PASSWORD}"/>
           </bean>
         </property>
     </bean>
@@ -62,9 +62,9 @@
     <bean id="activemqc" class="org.apache.camel.component.jms.JmsComponent" >
         <property name="connectionFactory">
           <bean class="org.apache.activemq.ActiveMQConnectionFactory">
-            <property name="brokerURL" value="tcp://gosazure:61616"/>
-            <property name="userName" value="${activemq.username}"/>
-            <property name="password" value="${activemq.password}"/>
+            <property name="brokerURL" value="${CLOUD_BROKER_URL:tcp://cloud-broker.invalid:61616}"/>
+            <property name="userName" value="${BROKER_USER}"/>
+            <property name="password" value="${BROKER_PASSWORD}"/>
           </bean>
         </property>
     </bean>
@@ -93,30 +93,30 @@
             </setBody>
             <to uri="activemq:queue:iam.indambmon1.temperature"/>
         </route>
-        <route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}">
             <from uri="activemq:topic:iam.indambmon1.humidity"/>
             <setBody>
                 <simple>{"ts": "${date:now:yyyy-MM-dd HH:mm:ss.SSS}", "value": ${body}}</simple>
             </setBody>
             <to uri="activemq:queue:iam.cloud.indambmon1.humidity"/>
         </route>
-        <route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}">
             <from uri="activemq:topic:iam.indambmon1.pressure"/>
             <setBody>
                 <simple>{"ts": "${date:now:yyyy-MM-dd HH:mm:ss.SSS}", "value": ${body}}</simple>
             </setBody>
             <to uri="activemq:queue:iam.cloud.indambmon1.pressure"/>
         </route>
-        <route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}">
             <from uri="activemq:topic:iam.indambmon1.temperature"/>
             <setBody>
                 <simple>{"ts": "${date:now:yyyy-MM-dd HH:mm:ss.SSS}", "value": ${body}}</simple>
             </setBody>
             <to uri="activemq:queue:iam.cloud.indambmon1.temperature"/>
         </route>
-        <route><from uri="activemq:queue:iam.cloud.indambmon1.humidity?transacted=true"/><to uri="activemqc:queue:iam.indambmon1.humidity"/></route>
-        <route><from uri="activemq:queue:iam.cloud.indambmon1.pressure?transacted=true"/><to uri="activemqc:queue:iam.indambmon1.pressure"/></route>
-        <route><from uri="activemq:queue:iam.cloud.indambmon1.temperature?transacted=true"/><to uri="activemqc:queue:iam.indambmon1.temperature"/></route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}"><from uri="activemq:queue:iam.cloud.indambmon1.humidity?transacted=true"/><to uri="activemqc:queue:iam.indambmon1.humidity"/></route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}"><from uri="activemq:queue:iam.cloud.indambmon1.pressure?transacted=true"/><to uri="activemqc:queue:iam.indambmon1.pressure"/></route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}"><from uri="activemq:queue:iam.cloud.indambmon1.temperature?transacted=true"/><to uri="activemqc:queue:iam.indambmon1.temperature"/></route>
         <route>
             <from uri="activemq:queue:iam.indambmon1.humidity?transacted=true"/>
             <unmarshal>
@@ -164,30 +164,30 @@
             </setBody>
             <to uri="activemq:queue:iam.indambmon2.temperature"/>
         </route>
-        <route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}">
             <from uri="activemq:topic:iam.indambmon2.humidity"/>
             <setBody>
                 <simple>{"ts": "${date:now:yyyy-MM-dd HH:mm:ss.SSS}", "value": ${body}}</simple>
             </setBody>
             <to uri="activemq:queue:iam.cloud.indambmon2.humidity"/>
         </route>
-        <route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}">
             <from uri="activemq:topic:iam.indambmon2.pressure"/>
             <setBody>
                 <simple>{"ts": "${date:now:yyyy-MM-dd HH:mm:ss.SSS}", "value": ${body}}</simple>
             </setBody>
             <to uri="activemq:queue:iam.cloud.indambmon2.pressure"/>
         </route>
-        <route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}">
             <from uri="activemq:topic:iam.indambmon2.temperature"/>
             <setBody>
                 <simple>{"ts": "${date:now:yyyy-MM-dd HH:mm:ss.SSS}", "value": ${body}}</simple>
             </setBody>
             <to uri="activemq:queue:iam.cloud.indambmon2.temperature"/>
         </route>
-        <route><from uri="activemq:queue:iam.cloud.indambmon2.humidity?transacted=true"/><to uri="activemqc:queue:iam.indambmon2.humidity"/></route>
-        <route><from uri="activemq:queue:iam.cloud.indambmon2.pressure?transacted=true"/><to uri="activemqc:queue:iam.indambmon2.pressure"/></route>
-        <route><from uri="activemq:queue:iam.cloud.indambmon2.temperature?transacted=true"/><to uri="activemqc:queue:iam.indambmon2.temperature"/></route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}"><from uri="activemq:queue:iam.cloud.indambmon2.humidity?transacted=true"/><to uri="activemqc:queue:iam.indambmon2.humidity"/></route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}"><from uri="activemq:queue:iam.cloud.indambmon2.pressure?transacted=true"/><to uri="activemqc:queue:iam.indambmon2.pressure"/></route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}"><from uri="activemq:queue:iam.cloud.indambmon2.temperature?transacted=true"/><to uri="activemqc:queue:iam.indambmon2.temperature"/></route>
         <route>
             <from uri="activemq:queue:iam.indambmon2.humidity?transacted=true"/>
             <unmarshal>
@@ -235,30 +235,30 @@
             </setBody>
             <to uri="activemq:queue:iam.indambmon3.temperature"/>
         </route>
-        <route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}">
             <from uri="activemq:topic:iam.indambmon3.humidity"/>
             <setBody>
                 <simple>{"ts": "${date:now:yyyy-MM-dd HH:mm:ss.SSS}", "value": ${body}}</simple>
             </setBody>
             <to uri="activemq:queue:iam.cloud.indambmon3.humidity"/>
         </route>
-        <route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}">
             <from uri="activemq:topic:iam.indambmon3.pressure"/>
             <setBody>
                 <simple>{"ts": "${date:now:yyyy-MM-dd HH:mm:ss.SSS}", "value": ${body}}</simple>
             </setBody>
             <to uri="activemq:queue:iam.cloud.indambmon3.pressure"/>
         </route>
-        <route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}">
             <from uri="activemq:topic:iam.indambmon3.temperature"/>
             <setBody>
                 <simple>{"ts": "${date:now:yyyy-MM-dd HH:mm:ss.SSS}", "value": ${body}}</simple>
             </setBody>
             <to uri="activemq:queue:iam.cloud.indambmon3.temperature"/>
         </route>
-        <route><from uri="activemq:queue:iam.cloud.indambmon3.humidity?transacted=true"/><to uri="activemqc:queue:iam.indambmon3.humidity"/></route>
-        <route><from uri="activemq:queue:iam.cloud.indambmon3.pressure?transacted=true"/><to uri="activemqc:queue:iam.indambmon3.pressure"/></route>
-        <route><from uri="activemq:queue:iam.cloud.indambmon3.temperature?transacted=true"/><to uri="activemqc:queue:iam.indambmon3.temperature"/></route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}"><from uri="activemq:queue:iam.cloud.indambmon3.humidity?transacted=true"/><to uri="activemqc:queue:iam.indambmon3.humidity"/></route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}"><from uri="activemq:queue:iam.cloud.indambmon3.pressure?transacted=true"/><to uri="activemqc:queue:iam.indambmon3.pressure"/></route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}"><from uri="activemq:queue:iam.cloud.indambmon3.temperature?transacted=true"/><to uri="activemqc:queue:iam.indambmon3.temperature"/></route>
         <route>
             <from uri="activemq:queue:iam.indambmon3.humidity?transacted=true"/>
             <unmarshal>
@@ -306,30 +306,30 @@
             </setBody>
             <to uri="activemq:queue:iam.indambmon4.temperature"/>
         </route>
-        <route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}">
             <from uri="activemq:topic:iam.indambmon4.humidity"/>
             <setBody>
                 <simple>{"ts": "${date:now:yyyy-MM-dd HH:mm:ss.SSS}", "value": ${body}}</simple>
             </setBody>
             <to uri="activemq:queue:iam.cloud.indambmon4.humidity"/>
         </route>
-        <route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}">
             <from uri="activemq:topic:iam.indambmon4.pressure"/>
             <setBody>
                 <simple>{"ts": "${date:now:yyyy-MM-dd HH:mm:ss.SSS}", "value": ${body}}</simple>
             </setBody>
             <to uri="activemq:queue:iam.cloud.indambmon4.pressure"/>
         </route>
-        <route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}">
             <from uri="activemq:topic:iam.indambmon4.temperature"/>
             <setBody>
                 <simple>{"ts": "${date:now:yyyy-MM-dd HH:mm:ss.SSS}", "value": ${body}}</simple>
             </setBody>
             <to uri="activemq:queue:iam.cloud.indambmon4.temperature"/>
         </route>
-        <route><from uri="activemq:queue:iam.cloud.indambmon4.humidity?transacted=true"/><to uri="activemqc:queue:iam.indambmon4.humidity"/></route>
-        <route><from uri="activemq:queue:iam.cloud.indambmon4.pressure?transacted=true"/><to uri="activemqc:queue:iam.indambmon4.pressure"/></route>
-        <route><from uri="activemq:queue:iam.cloud.indambmon4.temperature?transacted=true"/><to uri="activemqc:queue:iam.indambmon4.temperature"/></route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}"><from uri="activemq:queue:iam.cloud.indambmon4.humidity?transacted=true"/><to uri="activemqc:queue:iam.indambmon4.humidity"/></route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}"><from uri="activemq:queue:iam.cloud.indambmon4.pressure?transacted=true"/><to uri="activemqc:queue:iam.indambmon4.pressure"/></route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}"><from uri="activemq:queue:iam.cloud.indambmon4.temperature?transacted=true"/><to uri="activemqc:queue:iam.indambmon4.temperature"/></route>
         <route>
             <from uri="activemq:queue:iam.indambmon4.humidity?transacted=true"/>
             <unmarshal>
@@ -377,30 +377,30 @@
             </setBody>
             <to uri="activemq:queue:iam.indambmon5.temperature"/>
         </route>
-        <route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}">
             <from uri="activemq:topic:iam.indambmon5.humidity"/>
             <setBody>
                 <simple>{"ts": "${date:now:yyyy-MM-dd HH:mm:ss.SSS}", "value": ${body}}</simple>
             </setBody>
             <to uri="activemq:queue:iam.cloud.indambmon5.humidity"/>
         </route>
-        <route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}">
             <from uri="activemq:topic:iam.indambmon5.pressure"/>
             <setBody>
                 <simple>{"ts": "${date:now:yyyy-MM-dd HH:mm:ss.SSS}", "value": ${body}}</simple>
             </setBody>
             <to uri="activemq:queue:iam.cloud.indambmon5.pressure"/>
         </route>
-        <route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}">
             <from uri="activemq:topic:iam.indambmon5.temperature"/>
             <setBody>
                 <simple>{"ts": "${date:now:yyyy-MM-dd HH:mm:ss.SSS}", "value": ${body}}</simple>
             </setBody>
             <to uri="activemq:queue:iam.cloud.indambmon5.temperature"/>
         </route>
-        <route><from uri="activemq:queue:iam.cloud.indambmon5.humidity?transacted=true"/><to uri="activemqc:queue:iam.indambmon5.humidity"/></route>
-        <route><from uri="activemq:queue:iam.cloud.indambmon5.pressure?transacted=true"/><to uri="activemqc:queue:iam.indambmon5.pressure"/></route>
-        <route><from uri="activemq:queue:iam.cloud.indambmon5.temperature?transacted=true"/><to uri="activemqc:queue:iam.indambmon5.temperature"/></route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}"><from uri="activemq:queue:iam.cloud.indambmon5.humidity?transacted=true"/><to uri="activemqc:queue:iam.indambmon5.humidity"/></route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}"><from uri="activemq:queue:iam.cloud.indambmon5.pressure?transacted=true"/><to uri="activemqc:queue:iam.indambmon5.pressure"/></route>
+        <route autoStartup="{{env:CLOUD_FORWARDING_ENABLED:false}}"><from uri="activemq:queue:iam.cloud.indambmon5.temperature?transacted=true"/><to uri="activemqc:queue:iam.indambmon5.temperature"/></route>
         <route>
             <from uri="activemq:queue:iam.indambmon5.humidity?transacted=true"/>
             <unmarshal>

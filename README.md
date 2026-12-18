@@ -54,12 +54,13 @@ Edge ActiveMQ Classic topic
 For example, `iam/indambmon1/temperature` arrives as the ActiveMQ topic
 `iam.indambmon1.temperature`. In [the edge routes](edge/activemq-conf/camel.xml),
 separate topic consumers wrap the numeric body in JSON with `ts` and `value`.
-One puts it on the local queue `iam.indambmon1.temperature`; the other puts
-it on `iam.cloud.indambmon1.temperature`. A forwarding route reads the latter
-and sends it to `iam.indambmon1.temperature` on the cloud broker at
-`tcp://gosazure:61616`. [The cloud routes](cloud/activemq-conf/camel.xml) consume
-the incoming queue and write to the cloud database; they do not query or
-replicate the edge database.
+One puts it on the local queue `iam.indambmon1.temperature`. When cloud
+forwarding is enabled, the other puts it on `iam.cloud.indambmon1.temperature`.
+A forwarding route reads that queue and sends it to
+`iam.indambmon1.temperature` on the configured cloud broker.
+[The cloud routes](cloud/activemq-conf/camel.xml) consume the incoming queue
+and write to the cloud database; they do not query or replicate the edge
+database.
 
 Both databases store one row per measurement in
 `iam(ts, device, measurement, value)`. Camel gets the device and measurement
@@ -87,32 +88,59 @@ host port mappings.
 
 Before starting a stack:
 
-1. In its directory, supply local `db.env` and `activemq.env` files. Camel's
-   JDBC configuration expects database `activemq` and role `activemq`; match
-   the password to the Camel datasource configuration. The broker and Camel
-   JMS connections use the `activemq.username` and `activemq.password`
-   properties. The forwarding client uses the same credentials as the local
-   Camel JMS client, so the remote broker must accept them if forwarding is used.
+1. Copy the env examples in the stack directory (`.example` removed) and
+   replace the password placeholders. For edge, use
+   [`.env.example`](edge/.env.example), [`activemq.env.example`](edge/activemq.env.example),
+   and [`db.env.example`](edge/db.env.example). For cloud, use
+   [`activemq.env.example`](cloud/activemq.env.example) and
+   [`db.env.example`](cloud/db.env.example); cloud does not need a `.env` file.
+   The database name is `activemq`; the Camel datasource uses the PostgreSQL
+   user and password from `db.env`. On an existing volume these must match
+   the database role's existing credentials.
 2. Provide `activemq-conf/jetty-realm.properties` using the
    [edge example](edge/activemq-conf/jetty-realm.example) or
    [cloud example](cloud/activemq-conf/jetty-realm.example). This configures
    web-console access separately from the MQTT/OpenWire credentials.
-3. If using the cloud path, supply `GOSAZURE` in the edge `.env` or shell so
-   Compose can map `gosazure` to the remote broker's IP. **The cloud trial is
-   off, but the edge Compose definition and Camel routes still reference it.**
-   For an edge-only setup, remove the `extra_hosts` mapping and disable the
-   cloud queue producers and forwarding consumers together in the deployment
-   configuration. Leaving the producers enabled can leave messages queued
-   for an unavailable destination.
-4. From the selected stack directory, run `docker compose config --quiet`,
+3. From the selected stack directory, run `docker compose config --quiet`,
    then `docker compose up -d` once the configuration is ready. For an
    existing installation, keep its Compose project name so it uses the
    existing named volumes. Compose startup order is not a readiness check.
+
+For an existing deployment, move the MQTT/OpenWire username and password from
+`ACTIVEMQ_CONNECTION_USER` and `ACTIVEMQ_CONNECTION_PASSWORD` to `BROKER_USER`
+and `BROKER_PASSWORD` in `activemq.env`. The `BROKER_*` variables configure
+the mounted XML directly. Do not keep the old `ACTIVEMQ_CONNECTION_*` settings
+or `ACTIVEMQ_JMX_*` settings: the image entrypoint uses them to try to rewrite
+that XML. Configure console credentials in `jetty-realm.properties`, not with
+`ACTIVEMQ_WEB_*` variables.
 
 Keep local credentials out of Git. The supplied routes use plaintext MQTT
 and OpenWire and are intended for trusted networks; do not expose the
 published database, broker, or web ports directly to the Internet. The
 current Camel routes assume trusted, numeric telemetry from publishers.
+
+### Enable or disable cloud forwarding
+
+Forwarding is off by default. Local ingestion runs in either mode, and
+when forwarding is off no new cloud copies are queued. For an edge-only
+installation no cloud address is needed.
+
+To turn it on, set these values in `edge/.env`, using the cloud broker's
+reachable DNS name or IP address:
+
+```dotenv
+CLOUD_FORWARDING_ENABLED=true
+CLOUD_BROKER_URL=tcp://cloud-broker.example.invalid:61616
+```
+
+The cloud broker must accept the edge's `BROKER_USER` and `BROKER_PASSWORD`.
+An existing `GOSAZURE` IP setting still works as the host if
+`CLOUD_BROKER_URL` is unset, but no longer enables forwarding on its own.
+
+Run `docker compose up -d --no-deps activemq` from `edge` to apply the change.
+To turn forwarding off again, set `CLOUD_FORWARDING_ENABLED=false` and rerun
+the command. Messages already in the forwarding queues are not deleted;
+they can be sent when forwarding is re-enabled.
 
 ## Database initialization and planned edge retention
 
@@ -122,14 +150,13 @@ directory is empty. Restarting an existing deployment does not apply schema
 changes; use an explicit migration and back up the data first. Do not remove
 the database volume to apply an update.
 
-The committed edge baseline and [cloud schema](cloud/init.sql) have a raw
-`iam` table and no scheduled retention in the repository configuration.
-The local edge changes in [edge/init.sql](edge/init.sql) and
-[edge Compose](edge/docker-compose.yml) are **planned, not deployed**. They
-add a custom PostgreSQL image with `pg_cron`, indexes, and hourly and daily
-tables. Each aggregate groups by device and measurement and stores count,
-average, minimum, maximum, first, and last values. Daily averages weight
-hourly averages by sample count.
+The [cloud schema](cloud/init.sql) has a raw `iam` table and no scheduled
+retention. The rollout of the rollups and retention jobs in
+[edge/init.sql](edge/init.sql) is **planned, not deployed**. A fresh edge
+database initialized from this repository uses a custom PostgreSQL image
+with `pg_cron`, indexes, and hourly and daily tables. Each aggregate groups
+by device and measurement and stores count, average, minimum, maximum,
+first, and last values. Daily averages weight hourly averages by sample count.
 
 | Scheduled time (intended UTC) | Planned edge job |
 | --- | --- |
@@ -139,10 +166,8 @@ hourly averages by sample count.
 | 02:35 | Purge hourly rows older than 18 months when a matching daily bucket exists. |
 
 There is no scheduled daily-table purge. Before enabling these jobs, verify
-that `pg_cron` is installed in its configured database (`postgres` in the
-planned Compose file) and that the jobs execute against the database
-containing `iam` (`activemq` in Camel). Also verify the scheduler and
-database time zones and the handling of partial buckets: the rollups
+that `pg_cron` and `iam` are both in the `activemq` database. Also verify the
+scheduler and database time zones and the handling of partial buckets: the rollups
 overwrite aggregates from the source rows still present. A late arrival
 after source rows have been purged, or a retention cutoff that splits a
 bucket, can cause a later run to replace a complete aggregate with a

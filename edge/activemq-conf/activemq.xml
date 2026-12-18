@@ -116,7 +116,7 @@
             <bean xmlns="http://www.springframework.org/schema/beans" class="org.apache.activemq.hooks.SpringContextHook" />
         </shutdownHooks>
 
-    <plugins> <simpleAuthenticationPlugin> <users> <authenticationUser username="${activemq.username}" password="${activemq.password}"/> </users> </simpleAuthenticationPlugin> </plugins> <managementContext> <managementContext createConnector="true" /> </managementContext> </broker>  
+    <plugins> <simpleAuthenticationPlugin> <users> <authenticationUser username="${BROKER_USER}" password="${BROKER_PASSWORD}"/> </users> </simpleAuthenticationPlugin> </plugins> <managementContext> <managementContext createConnector="true" /> </managementContext> </broker>
 
     <import resource="camel.xml"/>
 
