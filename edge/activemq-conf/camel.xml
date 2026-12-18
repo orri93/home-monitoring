@@ -71,6 +71,62 @@
 
     <camelContext id="camel" xmlns="http://camel.apache.org/schema/spring">
 
+        <route id="deep-sleep-indambmon1">
+            <from uri="activemq:topic:iam.indambmon1.measurements"/>
+            <setProperty propertyName="iamDevice"><constant>indambmon1</constant></setProperty>
+            <to uri="direct:normalize-deep-sleep"/>
+        </route>
+        <route id="deep-sleep-indambmon2">
+            <from uri="activemq:topic:iam.indambmon2.measurements"/>
+            <setProperty propertyName="iamDevice"><constant>indambmon2</constant></setProperty>
+            <to uri="direct:normalize-deep-sleep"/>
+        </route>
+        <route id="deep-sleep-indambmon3">
+            <from uri="activemq:topic:iam.indambmon3.measurements"/>
+            <setProperty propertyName="iamDevice"><constant>indambmon3</constant></setProperty>
+            <to uri="direct:normalize-deep-sleep"/>
+        </route>
+        <route id="deep-sleep-indambmon4">
+            <from uri="activemq:topic:iam.indambmon4.measurements"/>
+            <setProperty propertyName="iamDevice"><constant>indambmon4</constant></setProperty>
+            <to uri="direct:normalize-deep-sleep"/>
+        </route>
+        <route id="deep-sleep-indambmon5">
+            <from uri="activemq:topic:iam.indambmon5.measurements"/>
+            <setProperty propertyName="iamDevice"><constant>indambmon5</constant></setProperty>
+            <to uri="direct:normalize-deep-sleep"/>
+        </route>
+        <route id="normalize-deep-sleep">
+            <from uri="direct:normalize-deep-sleep"/>
+            <unmarshal>
+                <json library="Jackson" enableFeatures="USE_BIG_DECIMAL_FOR_FLOATS,FAIL_ON_TRAILING_TOKENS"/>
+            </unmarshal>
+            <validate>
+                <simple>${body[temperature_c]} is 'java.lang.Number' &amp;&amp; ${body[pressure_pa]} is 'java.lang.Number' &amp;&amp; ${body[humidity_pct]} is 'java.lang.Number'</simple>
+            </validate>
+            <setProperty propertyName="iamTimestamp"><simple>${date:now:yyyy-MM-dd HH:mm:ss.SSS}</simple></setProperty>
+            <setProperty propertyName="iamMeasurements"><simple>${body}</simple></setProperty>
+
+            <setProperty propertyName="iamMeasurement"><constant>temperature</constant></setProperty>
+            <setBody><simple>${exchangeProperty.iamMeasurements[temperature_c]}</simple></setBody>
+            <to uri="direct:queue-deep-sleep-measurement"/>
+            <setProperty propertyName="iamMeasurement"><constant>pressure</constant></setProperty>
+            <setBody><simple>${exchangeProperty.iamMeasurements[pressure_pa]}</simple></setBody>
+            <to uri="direct:queue-deep-sleep-measurement"/>
+            <setProperty propertyName="iamMeasurement"><constant>humidity</constant></setProperty>
+            <setBody><simple>${exchangeProperty.iamMeasurements[humidity_pct]}</simple></setBody>
+            <to uri="direct:queue-deep-sleep-measurement"/>
+        </route>
+        <route id="queue-deep-sleep-measurement">
+            <from uri="direct:queue-deep-sleep-measurement"/>
+            <setBody><simple>{"ts": "${exchangeProperty.iamTimestamp}", "value": ${body}}</simple></setBody>
+            <toD uri="activemq:queue:iam.${exchangeProperty.iamDevice}.${exchangeProperty.iamMeasurement}"/>
+            <filter>
+                <simple>'{{env:CLOUD_FORWARDING_ENABLED:false}}' =~ 'true'</simple>
+                <toD uri="activemq:queue:iam.cloud.${exchangeProperty.iamDevice}.${exchangeProperty.iamMeasurement}"/>
+            </filter>
+        </route>
+
         <!-- Routes for the Indoor Ambient Monitoring Device #1 -->
         <route>
             <from uri="activemq:topic:iam.indambmon1.humidity"/>

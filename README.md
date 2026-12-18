@@ -14,20 +14,19 @@ The device lives in the `orri93/electronics` repository:
 
 ## What the receiver accepts
 
-Both firmware modes are deployed, but the routes in this repository only
-store **continuous-mode** readings. In the topics below, `iam/` is the
-firmware's default topic prefix.
+The edge routes support both firmware modes. In the topics below, `iam/`
+is the firmware's default topic prefix.
 
 | Firmware mode | MQTT topic and payload | Receiver behavior |
 | --- | --- | --- |
 | Continuous | `iam/<device-id>/temperature`, `/pressure`, and `/humidity`. Each message is a bare decimal string, for example `23.4500`. Units are °C, Pa, and % RH respectively. | Ingested for `indambmon1` through `indambmon5`. The default report interval is 60 seconds; messages use QoS 0 and are not retained. |
-| Deep sleep | `iam/<device-id>/measurements`. A single JSON object per wake, for example `{"temperature_c":23.4500,"pressure_pa":101325.0000,"humidity_pct":45.6000}`. | No route in this repository consumes this topic. The device uses QoS 1 without retention; a broker acknowledgment does not mean the reading was written to PostgreSQL. |
+| Deep sleep | `iam/<device-id>/measurements`. A single JSON object per wake, for example `{"temperature_c":23.4500,"pressure_pa":101325.0000,"humidity_pct":45.6000}`. | Ingested for `indambmon1` through `indambmon5`. The three fields must be JSON numbers. The device uses QoS 1 without retention, so a report can be delivered more than once. |
 
 Set the firmware's MQTT host to the edge host and its port to `1883` unless
 the deployment uses a different port. Set the MQTT credentials to match the
 edge broker. An arbitrary device ID or topic prefix may be accepted by the
-broker but will not match the fixed ingestion routes. To add a continuous-mode
-device outside the listed IDs, add matching edge routes and, if cloud
+broker but will not match the fixed ingestion routes. To add a device
+outside the listed IDs, add matching edge routes and, if cloud
 forwarding is in use, corresponding cloud routes. Continuous-mode firmware
 also subscribes to `iam/<device-id>/control` and logs the topic of incoming
 messages; this repository does not send control commands.
@@ -62,13 +61,19 @@ A forwarding route reads that queue and sends it to
 and write to the cloud database; they do not query or replicate the edge
 database.
 
+For deep sleep, Camel validates the bundle before sending readings to the
+same three per-measurement queues. All three share one edge timestamp,
+including the cloud copies when forwarding is enabled. Malformed or incomplete
+bundles are logged as route failures and do not produce readings.
+
 Both databases store one row per measurement in
 `iam(ts, device, measurement, value)`. Camel gets the device and measurement
 from the route, not from the payload. The `ts` column is a PostgreSQL
 `TIMESTAMP` without a time zone. The edge routes stamp messages using their
-own clock, not the device's sample time. The local and forwarding routes
-stamp independently, so copies of the same reading need not have identical
-timestamps. The raw table does not enforce uniqueness.
+own clock, not the device's sample time. For continuous reports, the local
+and forwarding routes stamp independently, so copies of the same reading
+need not have identical timestamps. The raw table does not enforce uniqueness,
+and a broker acknowledgment does not confirm a database write.
 
 ## Compose stacks and local configuration
 
@@ -178,7 +183,7 @@ partial one.
 1. Check the device's serial log for Wi-Fi and MQTT connection status. On the
    edge broker, subscribe with an authenticated MQTT client to
    `iam/<device-id>/#` to confirm the actual topics and payloads.
-2. For continuous reports, inspect the edge ActiveMQ console for the
+2. For either firmware mode, inspect the edge ActiveMQ console for the
    corresponding `iam.<device-id>.<measurement>` queue and check
    `docker compose logs activemq db` if there is no database row. Check the
    `iam.cloud.*` queues separately if investigating forwarding.
@@ -192,3 +197,7 @@ partial one.
    ORDER BY ts DESC
    LIMIT 20;
    ```
+
+   For a deep-sleep report, expect temperature, pressure, and humidity rows
+   with the same `ts`. Check the ActiveMQ logs for validation errors if the
+   bundle arrived but produced no rows.
