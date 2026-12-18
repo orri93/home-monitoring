@@ -111,6 +111,11 @@ Before starting a stack:
    existing installation, keep its Compose project name so it uses the
    existing named volumes. Compose startup order is not a readiness check.
 
+On the edge, Compose builds `postgres-cron:15.10` locally from
+[Dockerfile.postgres](edge/Dockerfile.postgres); the tag is not a published
+image. Compose may still download the base `postgres:15.10` image when
+building it.
+
 For an existing deployment, move the MQTT/OpenWire username and password from
 `ACTIVEMQ_CONNECTION_USER` and `ACTIVEMQ_CONNECTION_PASSWORD` to `BROKER_USER`
 and `BROKER_PASSWORD` in `activemq.env`. The `BROKER_*` variables configure
